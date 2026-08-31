@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Drama 분석 & Flask 웹 서비스 대시보드</title>
+    <style>
+        :root {
+            --primary: #0f766e;
+            --primary-dark: #134e4a;
+            --primary-light: #ccfbf1;
+            --accent: #f59e0b;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-sub: #475569;
+            --border: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg); color: var(--text-main); line-height: 1.6; padding-bottom: 80px; }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+            color: white;
+            padding: 50px 20px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(15, 118, 110, 0.2);
+        }
+        header h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 10px; }
+        header p { font-size: 1.05rem; opacity: 0.9; font-weight: 300; }
+
+        /* Layout */
+        .container { max-width: 1100px; margin: 40px auto; padding: 0 20px; }
+        .section-title {
+            font-size: 1.35rem;
+            color: var(--primary-dark);
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 12px;
+        }
+
+        /* Grid & Cards */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin-bottom: 50px;
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 4px;
+            background: var(--primary);
+            opacity: 0;
+            transition: opacity 0.25s;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 20px -3px rgba(15, 118, 110, 0.15);
+            border-color: var(--primary);
+        }
+        .card:hover::before { opacity: 1; }
+
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .card-badge {
+            background-color: var(--primary-light);
+            color: var(--primary-dark);
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+        .card-icon { width: 36px; height: 36px; fill: var(--primary); }
+        .card-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 8px; color: var(--text-main); }
+        .card-desc { font-size: 0.9rem; color: var(--text-sub); margin-bottom: 20px; word-break: keep-all; }
+        .card-footer { font-size: 0.85rem; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+
+        /* Service Link Banner */
+        .service-banner {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: white;
+            border-radius: 20px;
+            padding: 36px 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 24px;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.3);
+        }
+        .service-info h3 { font-size: 1.5rem; color: #38bdf8; margin-bottom: 8px; font-weight: 700; }
+        .service-info p { color: #94a3b8; font-size: 0.95rem; max-width: 580px; }
+        .btn-launch {
+            background-color: var(--primary);
+            color: white;
+            padding: 14px 28px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 1rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(15, 118, 110, 0.3);
+        }
+        .btn-launch:hover { background-color: #0d9488; transform: scale(1.03); }
+
+        /* Modal Design */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-content {
+            background-color: white;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 32px;
+            position: relative;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            animation: modalUp 0.25s ease-out;
+        }
+        @keyframes modalUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .close-btn {
+            position: absolute;
+            top: 24px; right: 24px;
+            font-size: 1.5rem;
+            color: var(--text-sub);
+            cursor: pointer;
+            width: 32px; height: 32px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 50%;
+            background: #f1f5f9;
+        }
+        .close-btn:hover { background: #e2e8f0; }
+        .modal-header { border-bottom: 2px solid var(--primary-light); padding-bottom: 12px; margin-bottom: 20px; }
+        .modal-header h2 { color: var(--primary-dark); font-size: 1.3rem; }
+        .modal-section { margin-bottom: 18px; }
+        .modal-section h4 { color: var(--primary); font-size: 1rem; margin-bottom: 8px; font-weight: 700; }
+        .modal-section ul { padding-left: 20px; color: var(--text-sub); font-size: 0.95rem; }
+        .modal-section li { margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🎬 K-드라마 흥행 분석 & Flask 웹 서비스</h1>
+        <p>미니 프로젝트 발표 가이드라인 대시보드</p>
+    </header>
+
+    <div class="container">
+        <h2 class="section-title">
+            <svg class="card-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+            발표 가이드라인 (6개 항목)
+        </h2>
+
+        <div class="grid-container">
+            <div class="card" onclick="openModal('m1')">
+                <div>
+                    <div class="card-header">
+                        <span class="card-badge">STEP 01</span>
+                        <svg class="card-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+                    </div>
+                    <div class="card-title">01. 분석목표 / 방법</div>
+                    <div class="card-desc">평점 및 순위 요인 분석을 통한 흥행 패턴 도출 및 맞춤 추천 웹 서비스 정의</div>
+                </div>
+                <div class="card-footer">세부 내용 보기 &rarr;</div>
+            </div>
+
+            <div class="card" onclick="openModal('m2')">
+                <div>
+                    <div class="card-header">
+                        <span class="card-badge">STEP 02</span>
+                        <svg class="card-icon" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg>
+                    </div>
+                    <div class="card-title">02. 라이브러리 / 데이터셋</div>
+                    <div class="card-desc">Pandas, Flask 등 분석 도구와 15개 컬럼 데이터셋 구조 요약</div>
+                </div>
+                <div class="card-footer">세부 내용 보기 &rarr;</div>
+            </div>
+
+            <div class="card" onclick="openModal('m3')">
+                <div>
+                    <div class="card-header">
+                        <span class="card-badge">STEP 03</span>
+                        <svg class="card-icon" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                    </div>
+                    <div class="card-title">03. 데이터 전처리 과정</div>
+                    <div class="card-desc">러닝타임 분 단위 변환, 다중 태그 분리 가공 및 시행착오 해결 전략</div>
+                </div>
+                <div class="card-footer">세부 내용 보기 &rarr;</div>
+            </div>
+
+            <div class="card" onclick="openModal('m4')">
+                <div>
+                    <div class="card-header">
+                        <span class="card-badge">STEP 04</span>
+                        <svg class="card-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+                    </div>
+                    <div class="card-title">04. 분석 결과 시각화 & 웹</div>
+                    <div class="card-desc">플랫폼/장르별 평점 히트맵 및 Flask HTML UI 입력/결과 화면 구조</div>
+                </div>
+                <div class="card-footer">세부 내용 보기 &rarr;</div>
+            </div>
+
+            <div class="card" onclick="openModal('m5')">
+                <div>
+                    <div class="card-header">
+                        <span class="card-badge">STEP 05</span>
+                        <svg class="card-icon" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    </div>
+                    <div class="card-title">05. 분석 결론</div>
+                    <div class="card-desc">유의미/무의미 요인 정리 및 OTT 플랫폼 중심 K-드라마 흥행 인사이트</div>
+                </div>
+                <div class="card-footer">세부 내용 보기 &rarr;</div>
+            </div>
+
+            <div class="card" onclick="openModal('m6')">
+                <div>
+                    <div class="card-header">
+                        <span class="card-badge">STEP 06</span>
+                        <svg class="card-icon" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                    </div>
+                    <div class="card-title">06. 참고문헌 / 팀원소개</div>
+                    <div class="card-desc">데이터 출처 명시 및 데이터 수집, EDA, 백엔드, 프론트엔드 역할 분담</div>
+                </div>
+                <div class="card-footer">세부 내용 보기 &rarr;</div>
+            </div>
+        </div>
+
+        <h2 class="section-title">
+            <svg class="card-icon" viewBox="0 0 24 24"><path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/></svg>
+            구동된 웹 서비스 실행
+        </h2>
+        <div class="service-banner">
+            <div class="service-info">
+                <h3>🚀 K-드라마 흥행 예측 & 추천 웹 서비스</h3>
+                <p>Flask 백엔드와 연동된 서비스로 이동합니다. 조건 선택 시 예상 평점과 추천 작품을 직접 확인하실 수 있습니다.</p>
+            </div>
+            <a href="http://127.0.0.1:5000" target="_blank" class="btn-launch">
+                웹 서비스 바로가기
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
+            </a>
+        </div>
+    </div>
+
+    <div id="m1" class="modal" onclick="closeModalOuter(event, 'm1')">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('m1')">&times;</span>
+            <div class="modal-header"><h2>01. 분석목표 / 방법</h2></div>
+            <div class="modal-section">
+                <h4>🎯 분석 목표</h4>
+                <ul>
+                    <li>K-드라마 데이터셋 분석을 통해 평점 및 순위에 영향을 주는 핵심 흥행 요인 도출</li>
+                    <li>사용자 조건 기반 예상 평점 산출 및 맞춤형 고평점 드라마 추천 웹 서비스 구축</li>
+                </ul>
+            </div>
+            <div class="modal-section">
+                <h4>🔬 분석 방법</h4>
+                <ul>
+                    <li>Pandas / NumPy 기반 변수 간 상관관계 분석</li>
+                    <li>Seaborn / Plotly 활용 EDA 시각화 및 흥행 요소 구조화</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="m2" class="modal" onclick="closeModalOuter(event, 'm2')">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('m2')">&times;</span>
+            <div class="modal-header"><h2>02. 라이브러리 / 데이터셋</h2></div>
+            <div class="modal-section">
+                <h4>🛠️ 사용 라이브러리</h4>
+                <ul>
+                    <li><code>Pandas</code>, <code>NumPy</code>, <code>Matplotlib</code>, <code>Seaborn</code>, <code>Flask</code></li>
+                </ul>
+            </div>
+            <div class="modal-section">
+                <h4>📊 데이터셋 구조 (총 15개 주요 컬럼)</h4>
+                <ul>
+                    <li>드라마명, 방영일, 연도, 플랫폼, 방영요일, 회차수, 러닝타임, 시청등급, 평점, 줄거리, 장르, 태그, 감독, 작가, 출연진, 제작사, 순위</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="m3" class="modal" onclick="closeModalOuter(event, 'm3')">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('m3')">&times;</span>
+            <div class="modal-header"><h2>03. 데이터 전처리 과정</h2></div>
+            <div class="modal-section">
+                <h4>⚙️ 전처리 작업</h4>
+                <ul>
+                    <li>Duration 컬럼의 '1 hr. 10 min.' 형태 텍스트를 숫자(분 단위, 예: 70)로 파싱</li>
+                    <li>Genre, Tags, Cast 등 쉼표 구분 다중 값 컬럼 분리 및 원-핫 인코딩/리스트 변환</li>
+                    <li>Rating 및 Rank 속성을 수치형 변수로 변환하여 분석 가능 상태로 가공</li>
+                </ul>
+            </div>
+            <div class="modal-section">
+                <h4>💡 시행착오 해결</h4>
+                <ul>
+                    <li>Tags/Genre 내 복수 값 처리 시 단순 그룹화 불가 문제 발생 &rarr; 텍스트 스플릿 및 카운트 가공으로 해결</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="m4" class="modal" onclick="closeModalOuter(event, 'm4')">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('m4')">&times;</span>
+            <div class="modal-header"><h2>04. 분석 결과 시각화 & 웹 구현</h2></div>
+            <div class="modal-section">
+                <h4>📈 주요 시각화</h4>
+                <ul>
+                    <li><strong>플랫폼/장르별 평점 분포</strong>: Boxplot 및 Barplot으로 고평점 조합 탐색</li>
+                    <li><strong>태그 상관관계</strong>: 평점 9.0 이상 작품들의 핵심 키워드 네트워크 추출</li>
+                </ul>
+            </div>
+            <div class="modal-section">
+                <h4>🖥️ Flask 웹페이지 구조</h4>
+                <ul>
+                    <li><code>index.html</code>: 조건 선택 폼 (장르, 플랫폼, 회차 선택 등)</li>
+                    <li><code>result.html</code>: 예상 평점, 차트 시각화, 추천 드라마 카드 UI</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="m5" class="modal" onclick="closeModalOuter(event, 'm5')">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('m5')">&times;</span>
+            <div class="modal-header"><h2>05. 분석 결론</h2></div>
+            <div class="modal-section">
+                <h4>✅ 유의미한 요소</h4>
+                <ul>
+                    <li>단순 회차 수보다 특정 태그 조합(예: Thriller + Bromance 등)과 감독/작가 라인업이 평점 상향에 결정적 영향을 줌</li>
+                </ul>
+            </div>
+            <div class="modal-section">
+                <h4>❌ 무의미했던 요소</h4>
+                <ul>
+                    <li>단일 방영 요일(Aired On)은 평점과 직접적인 연관성이 매우 적음</li>
+                </ul>
+            </div>
+            <div class="modal-section">
+                <h4>💡 인사이트</h4>
+                <ul>
+                    <li>OTT 플랫폼(Netflix 등) 중심 작품일수록 회차 수와 러닝타임이 다변화되며 평균 평점 분포가 높게 형성됨</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="m6" class="modal" onclick="closeModalOuter(event, 'm6')">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('m6')">&times;</span>
+            <div class="modal-header"><h2>06. 참고문헌 / 팀원소개</h2></div>
+            <div class="modal-section">
+                <h4>📚 참고문헌</h4>
+                <ul>
+                    <li>MyDramaList K-Drama Dataset</li>
+                </ul>
+            </div>
+            <div class="modal-section">
+                <h4>👥 팀원 역할 분담</h4>
+                <ul>
+                    <li><strong>데이터 수집/전처리</strong>: 데이터 파싱, 결측치 처리 및 데이터 가공</li>
+                    <li><strong>EDA 분석/시각화</strong>: 통계 분석 및 시각화 차트 생성 (.ipynb)</li>
+                    <li><strong>Flask 백엔드</strong>: 예측 및 추천 로직 API 구축 (.ipynb)</li>
+                    <li><strong>프론트엔드 UI</strong>: HTML/CSS 웹 UI 구축 및 발표자료 제작</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 모달 열기
+        function openModal(id) {
+            var modal = document.getElementById(id);
+            if (modal) {
+                modal.style.display = 'flex';
+            }
+        }
+
+        // 모달 닫기
+        function closeModal(id) {
+            var modal = document.getElementById(id);
+            if (modal) {
+                modal.style.display = 'none';
+            }
+        }
+
+        // 바깥 배경 클릭 시 닫기
+        function closeModalOuter(event, id) {
+            if (event.target.id === id) {
+                closeModal(id);
+            }
+        }
+
+        // ESC 키 입력 시 열려있는 모달 닫기
+        window.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                var modals = document.querySelectorAll('.modal');
+                modals.forEach(function(modal) {
+                    modal.style.display = 'none';
+                });
+            }
+        });
+    </script>
+</body>
+</html>
